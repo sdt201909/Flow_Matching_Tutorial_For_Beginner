@@ -71,9 +71,9 @@ uv run jupyter lab one-step_flow_models_tutorial.ipynb
 
 ## 运行建议
 
-Notebook 默认开启 `FAST_MODE = True`，用于在可接受时间内跑完整个流程。一步生成章节的默认训练步数已经比最初版本更长：2D toy 默认 `TOY_STEPS=3000`，MNIST 默认 `MNIST_STEPS=5000`、`MNIST_BATCH=128`。完整运行会更久，但能更稳定地观察主要结构。
+Notebook 默认开启 `FAST_MODE = True`，用于在可接受时间内跑完整个流程。一步生成章节的默认训练步数已经比最初版本更长：2D toy 中 Shortcut 单独使用 `SHORTCUT_TOY_STEPS=12000`，MeanFlow / Pixel MeanFlow 使用 `TOY_STEPS=3000`；MNIST 默认 `MNIST_STEPS=5000`、`MNIST_BATCH=128`。完整运行会更久，但能更稳定地观察主要结构。
 
-`one-step_flow_models_tutorial.ipynb` 的 2D toy 使用真正的 square checkerboard 采样和输入 Fourier features。当前版本不加入额外的 endpoint anchor，也不设计噪声到数据的确定性配对映射；每个 batch 都独立采样 `x_0` 与 `x_1`。Shortcut、MeanFlow、Pixel MeanFlow 都使用各自算法损失训练。Shortcut 采用官方式 `dt_base=log2(1/d)` 离散步长、`bootstrap_every=8`、EMA teacher 和合并 batch MSE；MeanFlow 类算法的 `r,t` 采样遵循参考实现：采两个时间点排序成 `r <= t`，并按 `flow_ratio` 把一部分样本设成 `r=t`。pMF 使用官方式 pixel-space `(u, v)` 双 head：网络原始输出先转换成速度，训练使用 `loss_u + loss_v`，采样只用 `u` head。
+`one-step_flow_models_tutorial.ipynb` 的 2D toy 使用真正的 square checkerboard 采样和输入 Fourier features。当前版本不加入额外的 endpoint anchor，也不设计噪声到数据的确定性配对映射；每个 batch 都独立采样 `x_0` 与 `x_1`。Shortcut、MeanFlow、Pixel MeanFlow 都使用各自算法损失训练。Shortcut 采用官方式 `dt_base=log2(1/d)` 离散步长、`bootstrap_every=8`、EMA teacher、可选 `bootstrap_dt_bias`、合并 batch MSE；EMA 只作为 bootstrap teacher，默认评估/采样使用 raw model，与官方默认 `use_ema=0` 对齐。MNIST 条件 Shortcut 额外使用官方式 null label dropout、`bootstrap_dt_bias=1` 和 CFG 采样，并同时展示 1-step 与 8-step 结果：1-step 用来观察短训练下的一步分支，8-step 用来确认同一模型已学到可用的 Shortcut flow。MeanFlow 类算法的 `r,t` 采样遵循参考实现：采两个时间点排序成 `r <= t`，并按 `flow_ratio` 把一部分样本设成 `r=t`。pMF 使用官方式 pixel-space `(u, v)` 双 head：网络原始输出先转换成速度，训练使用 `loss_u + loss_v`，采样只用 `u` head。
 
 MNIST 会 resize 到 32x32。生成模型训练时数据缩放到 `[-1,1]`，采样与可视化时再变回 `[0,1]`。一步生成章节中的 MNIST 模型使用 class-conditional `SmallUNet`，采样时默认用均衡类别标签生成 0 到 9。2D toy 为了数值稳定固定使用 AdamW；MNIST 也默认使用 AdamW，以减少 MeanFlow JVP 训练中的 loss 尖峰。当前 pMF 与 MeanFlow 是教学版横向对比，不是严格的一变量消融；小网络、短训练、无 CFG/perceptual auxiliary 的设定下，pMF 的局部指标不一定稳定优于 MeanFlow。如果想实验 hybrid Muon/AdamW，可以这样启动：
 
